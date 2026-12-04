@@ -471,7 +471,7 @@ export default function ExamAnalysisClient() {
           : `무료 분석 한도 ${usage.used}/${usage.limit}회 사용(이용권 없음). 클릭하면 이용권·구독을 관리할 수 있어요.`;
 
   return (
-    <NarrowScreenGuard minWidth={examOnly ? 768 : 1024} label="기출 분석">
+    <NarrowScreenGuard minWidth={1024} label="기출 분석">
     <div className="flex-1 flex min-h-0">
       {/* 좌측 사이드바 */}
       <aside
