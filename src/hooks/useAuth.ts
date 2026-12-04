@@ -2,6 +2,9 @@
 
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import { useContext } from 'react';
+import { EywaExamContext } from '@/components/providers/EywaExamProvider';
+import { toast } from '@/components/ui/Toast';
 import type { UserRole } from '@/types';
 
 // 역할 계층 (서버의 ROLE_LEVEL과 동일)
@@ -16,10 +19,12 @@ export function hasRoleClient(userRole: string | undefined, minRole: UserRole): 
 }
 
 export function useAuth() {
-  const { data: session, status } = useSession();
+  const { data: session, status: nextAuthStatus } = useSession();
+  const eywaUser = useContext(EywaExamContext);
+  const status = eywaUser ? 'authenticated' : nextAuthStatus;
   const router = useRouter();
 
-  const user = session?.user
+  const user = eywaUser ?? (session?.user
     ? {
         id: (session.user as { id: string }).id,
         name: session.user.name ?? '',
@@ -28,7 +33,7 @@ export function useAuth() {
         grade: (session.user as { grade: number | null }).grade,
         tenantName: (session.user as { tenantName?: string | null }).tenantName ?? null,
       }
-    : null;
+    : null);
 
   const login = async (username: string, password: string) => {
     const result = await signIn('credentials', { username, password, redirect: false });
@@ -38,9 +43,19 @@ export function useAuth() {
   };
 
   const logout = async () => {
+    if (eywaUser) {
+      try {
+        const response = await fetch('/api/sso/eywa/logout', { method: 'POST' });
+        if (!response.ok) throw new Error('로그아웃 실패');
+        window.location.assign('/login');
+      } catch {
+        toast.error('로그아웃 처리에 실패했습니다. 다시 시도해 주세요.');
+      }
+      return;
+    }
     await signOut({ redirect: false });
     router.push('/login');
   };
 
-  return { user, status, login, logout, isLoading: status === 'loading' };
+  return { user, status, login, logout, examOnly: !!eywaUser, isLoading: status === 'loading' };
 }

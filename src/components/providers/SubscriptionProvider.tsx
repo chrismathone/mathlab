@@ -45,13 +45,13 @@ const FREE_FALLBACK = {
 
 const Ctx = createContext<SubscriptionState | null>(null);
 
-export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
+export function SubscriptionProvider({ children, examOnly = false }: { children: React.ReactNode; examOnly?: boolean }) {
   const [data, setData] = useState(FREE_FALLBACK);
   const [loading, setLoading] = useState(true);
 
   const refetch = useCallback(async () => {
     try {
-      const res = await fetch('/api/billing', { cache: 'no-store' });
+      const res = await fetch(examOnly ? '/api/exam-analysis/features' : '/api/billing', { cache: 'no-store' });
       if (!res.ok) {
         // ⚠️ free 폴백은 Pro 지점이어도 총평·주변비교를 잠근다. 조용히 떨어지면 원인 추적이 어려워
         // (실제로 강사 403 → 오잠금 사례가 있었음) 콘솔에 남긴다.
@@ -74,7 +74,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [examOnly]);
 
   useEffect(() => { refetch(); }, [refetch]);
 

@@ -12,7 +12,7 @@
 
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
+import { getExamPageUser } from '@/lib/api/exam-auth';
 import { getExamScope } from '@/lib/demo/accounts';
 import { sumPoints } from '@/lib/exam-analysis/points';
 import { hasStudentAnswers } from '@/lib/exam-analysis/shared/student-answers';
@@ -30,7 +30,7 @@ interface PageProps {
 export default async function TemplatePreviewPage({ searchParams }: PageProps) {
   const { id } = await searchParams;
 
-  const user = await getCurrentUser();
+  const user = await getExamPageUser();
   if (!user || user.role === 'STUDENT') redirect('/login');
   // ExamAnalysis 자체에는 tenantId 가 없다 → 소유 시험지(ExamPaper) 쪽으로 스코프를 건다
   const examScope = await getExamScope(user);

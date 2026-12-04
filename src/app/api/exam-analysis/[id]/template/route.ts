@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
-import { requireTeacher, isResponse, badRequest, notFound, serverError, hasRole } from '@/lib/api';
+import { isResponse, badRequest, notFound, serverError, hasRole } from '@/lib/api';
+import { requireExamTeacher } from '@/lib/api/exam-auth';
 import { getExamScope } from '@/lib/demo/accounts';
 import { parseTemplateConfig, DEFAULT_TEMPLATE } from '@/lib/exam-analysis/blocks/default-template';
 
@@ -32,7 +33,7 @@ type TemplateSource = 'analysis' | 'tenant' | 'default';
  * 응답: { data: { config, source } }
  */
 export async function GET(_req: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(_req);
   if (isResponse(user)) return user;
   const { id } = await params;
 
@@ -93,7 +94,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
  * (강사가 자기 분석본 모양을 바꾸는 건 자유롭되, 지점 전체 기본값을 바꾸는 건 권한을 나눈다.)
  */
 export async function PUT(req: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(req);
   if (isResponse(user)) return user;
   const { id } = await params;
 

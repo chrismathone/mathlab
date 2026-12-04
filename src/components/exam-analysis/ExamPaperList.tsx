@@ -397,7 +397,7 @@ function SchoolMatchBadge({ item, onUpdate }: {
         const type = /^중/.test(item.grade) ? 'middle' : /^고/.test(item.grade) ? 'high' : '';
         const params = new URLSearchParams({ q: q.trim() });
         if (type) params.set('type', type);
-        const res = await fetch(`/api/schools/search?${params}`);
+        const res = await fetch(`/api/exam-analysis/school-search?${params}`);
         const json = await res.json();
         setResults(json.data || []);
       } catch {

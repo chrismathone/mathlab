@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { requireTeacher, isResponse, badRequest, notFound } from '@/lib/api';
+import { isResponse, badRequest, notFound } from '@/lib/api';
+import { requireExamTeacher } from '@/lib/api/exam-auth';
 import { getExamScope } from '@/lib/demo/accounts';
 import { examPaperUpdateSchema } from '@/lib/exam-analysis/schemas';
 import { getAnalysisProgress } from '@/lib/exam-analysis/analysis-progress';
@@ -10,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
 
 /** GET /api/exam-analysis/[id] — 시험지 상세 + 최신 분석 */
 export async function GET(_request: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(_request);
   if (isResponse(user)) return user;
   const { id } = await params;
 
@@ -52,7 +53,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
 
 /** PATCH /api/exam-analysis/[id] — 시험지 메타데이터 수정 */
 export async function PATCH(request: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(request);
   if (isResponse(user)) return user;
   const { id } = await params;
 
@@ -102,7 +103,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
 /** DELETE /api/exam-analysis/[id] — 시험지 삭제 (cascade: 분석도 삭제) */
 export async function DELETE(_request: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(_request);
   if (isResponse(user)) return user;
   const { id } = await params;
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { requireTeacher, isResponse, badRequest, notFound } from '@/lib/api';
+import { isResponse, badRequest, notFound } from '@/lib/api';
+import { requireExamTeacher } from '@/lib/api/exam-auth';
 import { assertDemoFeature, getExamScope } from '@/lib/demo/accounts';
 import { getSupabase } from '@/lib/supabase';
 
@@ -16,7 +17,7 @@ type Params = { params: Promise<{ id: string }> };
  * body: { section: string, dataUrl: "data:image/png;base64,..." }
  */
 export async function POST(req: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(req);
   if (isResponse(user)) return user;
   const { id } = await params;
 

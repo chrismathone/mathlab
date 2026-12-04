@@ -98,3 +98,16 @@ export async function createSignedExamUploadUrl(filename: string): Promise<{
     publicUrl: urlData.publicUrl,
   };
 }
+
+/** 에이와로 추가하는 시험지는 이 테넌트의 업로드 경로에만 연결할 수 있다. */
+export function eywaExamUploadFolder(tenantId: string) {
+  return `eywa/${tenantId}/`;
+}
+
+export function isEywaExamUploadUrl(url: string, tenantId: string): boolean {
+  const bucket = getSupabase().storage.from('uploads');
+  const { data } = bucket.getPublicUrl(`exam-analysis/${eywaExamUploadFolder(tenantId)}`);
+  if (!url.startsWith(data.publicUrl)) return false;
+  const filename = url.slice(data.publicUrl.length);
+  return /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\.(?:jpg|png|webp|pdf)$/.test(filename);
+}

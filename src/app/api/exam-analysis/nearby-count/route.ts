@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { requireTeacher, isResponse } from '@/lib/api';
+import { isResponse, notFound } from '@/lib/api';
+import { requireExamTeacher } from '@/lib/api/exam-auth';
 import { getExamScope } from '@/lib/demo/accounts';
 import { assertPlanFeature } from '@/lib/billing/guard';
 import { readExamRound } from '@/lib/exam-analysis/shared/exam-round';
@@ -19,7 +20,7 @@ import { readExamRound } from '@/lib/exam-analysis/shared/exam-round';
  *   - 주변 학교: school.nearbyGroupId 그룹 (없으면 같은 city+district 학교 fallback)
  */
 export async function GET(req: NextRequest) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(req);
   if (isResponse(user)) return user;
 
   // 주변학교·연도 비교는 Pro+ 기능 (클라에서도 단락하지만 서버 방어)
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
   const schoolId = req.nextUrl.searchParams.get('schoolId') || '';
   const grade = req.nextUrl.searchParams.get('grade') || '';
   const examPaperId = req.nextUrl.searchParams.get('examPaperId') || '';
+  const tenantWhere = await getExamScope(user);
 
   if (!schoolId && !examPaperId) {
     return NextResponse.json({ data: { nearbyCount: 0, yearCount: 0 } });
@@ -43,10 +45,11 @@ export async function GET(req: NextRequest) {
     let currentSubject: 'MATH' | 'ENGLISH' | null = null;
 
     if (examPaperId) {
-      const currentPaper = await prisma.examPaper.findUnique({
-        where: { id: examPaperId },
+      const currentPaper = await prisma.examPaper.findFirst({
+        where: { id: examPaperId, ...tenantWhere },
         select: { title: true, examScope: true, schoolName: true, subject: true },
       });
+      if (!currentPaper && user.authScope === 'exam-analysis') return notFound('시험지를 찾을 수 없습니다');
       if (currentPaper) {
         currentSchoolName = currentPaper.schoolName;
         currentSubject = currentPaper.subject === 'ENGLISH' ? 'ENGLISH' : 'MATH';
@@ -58,8 +61,6 @@ export async function GET(req: NextRequest) {
         examExamType = round.categoryKo;
       }
     }
-
-    const tenantWhere = await getExamScope(user);
 
     // 후보 시험지의 회차도 같은 헬퍼로 읽는다.
     const extractMeta = (p: { title: string | null; examScope: unknown }) => {

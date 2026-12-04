@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
+import { unauthorized } from '@/lib/api/errors';
+import { getExamScope } from '@/lib/demo/accounts';
+import { getEywaExamUser } from '@/lib/sso/eywa-session';
 import {
   renderSectionImage,
   RENDERABLE_SECTION_KEYS,
@@ -29,13 +32,14 @@ type Params = { params: Promise<{ id: string; section: string }> };
 /**
  * GET /api/exam-analysis/[id]/section-image/[section] — V3 총평 "섹션 이미지" PNG 서빙 (네이버 복사용)
  *
- * ⚠️ 무인증(공개) — 네이버 서버가 이미지를 가져갈 때 비인증이므로 auth 걸면 401로 못 불러옴.
- *    차트 엔드포인트(/chart/[type])와 동일 정책. 렌더 내용은 블로그 공개용이라 민감정보 아님.
+ * 네이버 서버의 기존 공개 이미지 요청은 유지한다. 에이와 세션 요청에는 시험지 스코프를 적용한다.
  * 차트 엔드포인트와 동일 패턴: lazy 생성 + DB 캐시(extension 'section-images') + 버전 무효화 + in-flight dedup.
  */
 const inFlight = new Map<string, Promise<string | null>>();
 
 export async function GET(req: NextRequest, { params }: Params) {
+  const eywaUser = await getEywaExamUser();
+  if (eywaUser === null) return unauthorized();
   const { id, section } = await params;
 
   if (!RENDERABLE_SECTION_KEYS.includes(section)) {
@@ -44,7 +48,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
   try {
     const examPaper = await prisma.examPaper.findFirst({
-      where: { id },
+      where: { id, ...(eywaUser ? await getExamScope(eywaUser) : {}) },
       select: { id: true, title: true, grade: true, schoolName: true },
     });
     if (!examPaper) return NextResponse.json({ error: { code: 'NOT_FOUND', message: '시험지 없음' } }, { status: 404 });
@@ -122,7 +126,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       headers: {
         'Content-Type': 'image/png',
         'Content-Length': String(body.length),
-        'Cache-Control': 'public, max-age=60, stale-while-revalidate=86400',
+        'Cache-Control': 'private, no-store',
         'X-Section-Version': SECTION_IMAGE_VERSION,
       },
     });

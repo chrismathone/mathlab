@@ -3,11 +3,8 @@ import {
   Nanum_Myeongjo, Nanum_Gothic_Coding, Gothic_A1, Do_Hyeon,
 } from 'next/font/google';
 import { ExamOnlyTopBar } from '@/components/layout/ExamOnlyTopBar';
-import { SubscriptionProvider } from '@/components/providers/SubscriptionProvider';
 import { ToastContainer } from '@/components/ui/Toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { getCurrentUser } from '@/lib/auth';
-import { redirect } from 'next/navigation';
 
 /**
  * 총평 템플릿 서체 팩 — 레이아웃(골격)마다 완전히 다른 타이포그래피를 주기 위한 한글 지원 서체군.
@@ -62,26 +59,19 @@ const templateFontVars = [
  * 기출분석 전용 레이아웃.
  * 사이드바/하단 내비/커맨드 팔레트 없이 우측 상단 미니바(ExamOnlyTopBar)만 노출.
  */
-export default async function TeacherLayout({
+export default function TeacherLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const user = await getCurrentUser();
-  if (!user) redirect('/login');
-  // 기출분석은 TEACHER 이상 전용. STUDENT 는 로그인으로.
-  if (user.role === 'STUDENT') redirect('/login');
-
   return (
-    <SubscriptionProvider>
-      <div className={`${templateFontVars} h-screen flex bg-background overflow-hidden print:h-auto print:overflow-visible print:bg-white`}>
-        <ExamOnlyTopBar />
-        <main className="flex-1 flex flex-col min-h-0 overflow-y-auto overflow-x-hidden pb-14 md:pb-0 print:overflow-visible">
-          {children}
-        </main>
-        <ToastContainer />
-        <ConfirmDialog />
-      </div>
-    </SubscriptionProvider>
+    <div className={`${templateFontVars} h-screen flex bg-background overflow-hidden print:h-auto print:overflow-visible print:bg-white`}>
+      <ExamOnlyTopBar />
+      <main className="flex-1 flex flex-col min-h-0 overflow-y-auto overflow-x-hidden pb-14 md:pb-0 print:overflow-visible">
+        {children}
+      </main>
+      <ToastContainer />
+      <ConfirmDialog />
+    </div>
   );
 }

@@ -14,11 +14,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import {
-  requireTeacher,
   isResponse,
   badRequest,
   notFound,
 } from '@/lib/api';
+import { requireExamTeacher } from '@/lib/api/exam-auth';
 import { getExamScope } from '@/lib/demo/accounts';
 import { tallyQuestions } from '@/lib/exam-analysis/shared/summary-tally';
 import type { AnalyzedQuestion } from '@/lib/exam-analysis/types';
@@ -53,7 +53,7 @@ const MATH_ABILITIES = new Set(['calculation', 'understanding', 'problem_solving
 const ENGLISH_ABILITIES = new Set(['accuracy', 'understanding', 'reasoning', 'expression']);
 
 export async function PATCH(request: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(request);
   if (isResponse(user)) return user;
 
   const { id, questionNumber } = await params;

@@ -160,7 +160,7 @@ interface AnalysisDetailProps {
 }
 
 export function MathAnalysisDetail({ detail, analyzing, onAnalyze, onRefresh, autoCommentary = false, onToggleAutoCommentary, gen = null, onCommentaryGenChange }: AnalysisDetailProps) {
-  const { user } = useAuth();
+  const { user, examOnly } = useAuth();
   const { features, demo } = useSubscription(); // 플랜 기능 게이팅 (commentary/nearby) + 데모 계정 상태
   const [activeTab, setActiveTab] = useState<AnalysisTab>('basic');
   const [showExtractModal, setShowExtractModal] = useState(false);
@@ -316,7 +316,7 @@ export function MathAnalysisDetail({ detail, analyzing, onAnalyze, onRefresh, au
   const commentaryLocked = !features.commentary;
   // 구독 변경 가능 여부 — /billing이 OWNER 가드라 강사에겐 업그레이드 CTA를 띄우지 않는다(막다른 링크).
   // 플랜은 지점 단위 단일 구독이라 강사가 개별 업그레이드할 대상 자체가 없음.
-  const canManageBilling = hasRoleClient(user?.role, 'OWNER');
+  const canManageBilling = !examOnly && hasRoleClient(user?.role, 'OWNER');
 
   // 데모 계정 체험 게이트 — 분석 잔여/권한, 블로그(네이버 복사) 권한
   const demoAcct = demo && demo.isDemo ? demo : null;

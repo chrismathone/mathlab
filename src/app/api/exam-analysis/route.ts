@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { requireTeacher, isResponse, badRequest } from '@/lib/api';
+import { isResponse, badRequest } from '@/lib/api';
+import { requireExamTeacher } from '@/lib/api/exam-auth';
 import { getExamScope } from '@/lib/demo/accounts';
+import { isEywaExamUploadUrl } from '@/lib/supabase';
 import { examPaperCreateSchema, examPaperQuerySchema } from '@/lib/exam-analysis/schemas';
 import { matchSchoolByName } from '@/lib/utils/school-matcher';
 import { getExamAnalysisStuckMs } from '@/lib/exam-analysis/cli-llm';
@@ -9,7 +11,7 @@ import { readEnglishCommentaryState } from '@/lib/exam-analysis/english/commenta
 
 /** GET /api/exam-analysis — 시험지 목록 조회 */
 export async function GET(request: NextRequest) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(request);
   if (isResponse(user)) return user;
 
   const { searchParams } = new URL(request.url);
@@ -119,7 +121,7 @@ export async function GET(request: NextRequest) {
  * Request: JSON { fileUrls: string[], fileType: 'pdf' | 'image', ...metadata }
  */
 export async function POST(request: NextRequest) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(request);
   if (isResponse(user)) return user;
 
   let payload: Record<string, unknown>;
@@ -130,7 +132,7 @@ export async function POST(request: NextRequest) {
   }
 
   const fileUrls = payload.fileUrls;
-  if (!Array.isArray(fileUrls) || fileUrls.length === 0 || !fileUrls.every(u => typeof u === 'string' && u.length > 0)) {
+  if (!Array.isArray(fileUrls) || fileUrls.length === 0 || !fileUrls.every((u): u is string => typeof u === 'string' && u.length > 0)) {
     return badRequest('업로드된 파일 URL이 필요합니다');
   }
 
@@ -146,6 +148,18 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    if (user.authScope === 'exam-analysis') {
+      if (!fileUrls.every(url => isEywaExamUploadUrl(url, user.tenantId))) {
+        return badRequest('이 지점에서 업로드한 시험지 파일이 필요합니다');
+      }
+      if (parsed.data.studentId) {
+        const student = await prisma.user.findFirst({
+          where: { id: parsed.data.studentId, tenantId: user.tenantId, role: 'STUDENT', deletedAt: null },
+          select: { id: true },
+        });
+        if (!student) return badRequest('이 지점의 학생을 선택해 주세요');
+      }
+    }
     // 학교 매칭: 프론트에서 선택한 schoolId 우선, 없으면 이름으로 자동 매칭
     const schoolName = parsed.data.schoolName || null;
     let schoolId: string | null = parsed.data.schoolId || null;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { requireTeacher, requireOwner, isResponse, getTenantFilter, badRequest } from '@/lib/api';
+import { requireOwner, isResponse, getTenantFilter, badRequest } from '@/lib/api';
+import { requireExamTeacher } from '@/lib/api/exam-auth';
 import { getExamScope } from '@/lib/demo/accounts';
 
 const VALID_FEEDBACK_TYPES = ['wrong_topic', 'wrong_difficulty', 'wrong_recognition', 'other'];
@@ -53,7 +54,7 @@ export async function GET(request: NextRequest) {
 
 /** POST /api/exam-analysis/feedback — 피드백 생성 (TEACHER+) */
 export async function POST(request: NextRequest) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(request);
   if (isResponse(user)) return user;
 
   const body = await request.json();
@@ -74,6 +75,13 @@ export async function POST(request: NextRequest) {
     });
     if (!paper) {
       return badRequest('시험지를 찾을 수 없습니다');
+    }
+    if (user.authScope === 'exam-analysis' && analysisId) {
+      const analysis = typeof analysisId === 'string' && await prisma.examAnalysis.findFirst({
+        where: { id: analysisId, examPaperId: paper.id },
+        select: { id: true },
+      });
+      if (!analysis) return badRequest('시험지의 분석 결과를 찾을 수 없습니다');
     }
 
     const feedback = await prisma.examFeedback.create({

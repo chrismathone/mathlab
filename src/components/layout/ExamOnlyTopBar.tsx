@@ -32,10 +32,10 @@ const ROLE_LABEL: Record<string, string> = {
  * - variant='floating': 우측 상단 떠있는 미니바 (사이드바 없는 admin 페이지)
  */
 export function ProfileMenu({ variant = 'floating' }: { variant?: 'floating' | 'inline' }) {
-  const { user, logout } = useAuth();
+  const { user, logout, examOnly } = useAuth();
   const [open, setOpen] = useState(false);
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
-  const isOwnerPlus = hasRoleClient(user?.role, 'OWNER');
+  const isOwnerPlus = !examOnly && hasRoleClient(user?.role, 'OWNER');
   const name = user?.name ?? user?.username ?? '사용자';
   const roleLabel = ROLE_LABEL[user?.role ?? ''] ?? '';
 

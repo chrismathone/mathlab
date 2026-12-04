@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
-import { requireTeacher, isResponse, notFound, badRequest } from '@/lib/api';
+import { isResponse, notFound, badRequest } from '@/lib/api';
+import { requireExamTeacher } from '@/lib/api/exam-auth';
 import { getExamScope } from '@/lib/demo/accounts';
 import { assertDemoFeature } from '@/lib/demo/accounts';
 import { generateExamArticleStream } from '@/lib/exam-analysis/article-generator';
@@ -25,7 +26,7 @@ type Params = { params: Promise<{ id: string }> };
 
 /** POST /api/exam-analysis/[id]/generate-article — 기출 분석 블로그 글 생성 */
 export async function POST(request: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(request);
   if (isResponse(user)) return user;
   const { id } = await params;
 
@@ -260,7 +261,7 @@ export async function POST(request: NextRequest, { params }: Params) {
 
 /** GET /api/exam-analysis/[id]/generate-article — 저장된 글 조회 */
 export async function GET(_request: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(_request);
   if (isResponse(user)) return user;
   const { id } = await params;
 
@@ -298,7 +299,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
 
 /** PUT /api/exam-analysis/[id]/generate-article — 수정된 글 저장 */
 export async function PUT(request: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(request);
   if (isResponse(user)) return user;
   const { id } = await params;
 

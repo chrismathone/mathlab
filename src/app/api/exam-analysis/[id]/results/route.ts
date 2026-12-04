@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { requireTeacher, isResponse, notFound } from '@/lib/api';
+import { isResponse, notFound } from '@/lib/api';
+import { requireExamTeacher } from '@/lib/api/exam-auth';
 import { getExamScope } from '@/lib/demo/accounts';
 
 type Params = { params: Promise<{ id: string }> };
 
 /** GET /api/exam-analysis/[id]/results — 분석 결과 전체 조회 */
 export async function GET(_request: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(_request);
   if (isResponse(user)) return user;
   const { id } = await params;
 

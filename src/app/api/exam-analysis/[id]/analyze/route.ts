@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import type { ExamAnalysis, ExamAnalysisExtension, ExamPaperStatus } from '@prisma/client';
 import { toUserFacingError } from '@/lib/exam-analysis/shared/error-message';
-import { requireTeacher, isResponse, notFound, badRequest } from '@/lib/api';
+import { isResponse, notFound, badRequest } from '@/lib/api';
+import { requireExamTeacher } from '@/lib/api/exam-auth';
 import { getExamScope } from '@/lib/demo/accounts';
 import { assertAnalysisGate } from '@/lib/billing/guard';
 import { assertDemoAnalysisLimit } from '@/lib/demo/accounts';
@@ -156,7 +157,7 @@ async function readCliKindFromRequest(request: NextRequest): Promise<CliKind | u
 
 /** POST /api/exam-analysis/[id]/analyze — 기본 분석 실행 */
 export async function POST(request: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(request);
   if (isResponse(user)) return user;
   const { id } = await params;
   const cliKind = await readCliKindFromRequest(request);

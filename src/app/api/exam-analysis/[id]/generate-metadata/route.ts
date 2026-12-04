@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { toUserFacingError } from '@/lib/exam-analysis/shared/error-message';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
-import { requireTeacher, isResponse, notFound, badRequest } from '@/lib/api';
+import { isResponse, notFound, badRequest } from '@/lib/api';
+import { requireExamTeacher } from '@/lib/api/exam-auth';
 import { getExamScope } from '@/lib/demo/accounts';
 import { CommentaryAgent } from '@/lib/exam-analysis/agents/commentary-agent';
 import { findNearbyExamData } from '@/lib/exam-analysis/nearby-school-data';
@@ -38,7 +39,7 @@ type Params = { params: Promise<{ id: string }> };
 const inFlight = new Map<string, Promise<void>>();
 
 export async function POST(_request: NextRequest, { params }: Params) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(_request);
   if (isResponse(user)) return user;
   const { id } = await params;
 

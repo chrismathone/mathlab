@@ -100,6 +100,19 @@ model TenantSubscription {
   @@index([plan])
 }
 
+// 에이와 티켓 교환 이력 및 기출분석 전용 세션. 로그아웃 후에도 재사용 방지 키는 보존한다.
+model EywaExamSession {
+  ticketId      String   @id @db.Uuid
+  challenge     String   @unique @db.VarChar(43)
+  subject       String   @db.Uuid
+  userId        String
+  tenantId      String
+  sessionDigest String?  @unique @db.VarChar(43)
+  expiresAt     DateTime
+
+  @@index([expiresAt])
+}
+
 model User {
   id           String    @id @default(cuid())
   seq          Int       @unique @default(autoincrement())

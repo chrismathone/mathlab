@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
+import { unauthorized } from '@/lib/api/errors';
+import { getExamScope } from '@/lib/demo/accounts';
+import { getEywaExamUser } from '@/lib/sso/eywa-session';
 import { generateAllChartImages, CHART_VERSION } from '@/lib/exam-analysis/chart-image-generator';
 import type { AnalyzedQuestion } from '@/lib/exam-analysis/types';
 
@@ -42,16 +45,21 @@ const inFlightGen = new Map<string, Promise<Record<string, string>>>();
  * 차트(인포그래픽) 자동 포함되도록.
  */
 export async function GET(_request: NextRequest, { params }: Params) {
+  const eywaUser = await getEywaExamUser();
+  if (eywaUser === null) return unauthorized();
   const { id, type } = await params;
 
-  const imageKey = TYPE_MAP[type];
+  const imageKey = Object.hasOwn(TYPE_MAP, type) ? TYPE_MAP[type] : undefined;
   if (!imageKey) {
     return NextResponse.json({ error: { code: 'BAD_REQUEST', message: '잘못된 차트 타입입니다' } }, { status: 400 });
   }
 
   try {
     const latestAnalysis = await prisma.examAnalysis.findFirst({
-      where: { examPaperId: id },
+      where: {
+        examPaperId: id,
+        ...(eywaUser && { examPaper: { is: await getExamScope(eywaUser) } }),
+      },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -164,9 +172,8 @@ export async function GET(_request: NextRequest, { params }: Params) {
       headers: {
         'Content-Type': 'image/png',
         'Content-Length': String(buffer.length),
-        // immutable 제거 — 차트 버전 bump 시 자동 갱신 가능하도록
-        // 60초 fresh + 1일 stale-while-revalidate (네이버 블로그 트래픽엔 충분)
-        'Cache-Control': 'public, max-age=60, stale-while-revalidate=86400',
+        // 네이버 공개 조회와 에이와 인증 조회 응답을 공유 캐시에 섞지 않는다.
+        'Cache-Control': 'private, no-store',
         'X-Chart-Version': CHART_VERSION,
       },
     });

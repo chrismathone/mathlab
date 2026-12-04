@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireTeacher, isResponse, badRequest } from '@/lib/api';
-import { createSignedExamUploadUrl } from '@/lib/supabase';
+import { randomUUID } from 'node:crypto';
+import { isResponse, badRequest } from '@/lib/api';
+import { requireExamTeacher } from '@/lib/api/exam-auth';
+import { createSignedExamUploadUrl, eywaExamUploadFolder } from '@/lib/supabase';
 
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const FILE_EXTENSIONS: ReadonlyMap<string, string> = new Map([
+  ['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp'], ['application/pdf', 'pdf'],
+]);
 const MAX_FILES_PER_REQUEST = 10;
 
 interface RequestedFile {
@@ -19,7 +23,7 @@ interface RequestedFile {
  * Response: { data: [{ signedUrl, publicUrl, path, contentType }] }
  */
 export async function POST(request: NextRequest) {
-  const user = await requireTeacher();
+  const user = await requireExamTeacher(request);
   if (isResponse(user)) return user;
 
   let body: { files?: RequestedFile[] };
@@ -41,7 +45,7 @@ export async function POST(request: NextRequest) {
     if (!f?.name || typeof f.name !== 'string') {
       return badRequest('파일명이 누락되었습니다');
     }
-    if (!ALLOWED_TYPES.includes(f.type)) {
+    if (!FILE_EXTENSIONS.has(f.type)) {
       return badRequest(`허용되지 않는 파일 형식: ${f.type}. JPG/PNG/WebP/PDF만 지원합니다`);
     }
   }
@@ -50,7 +54,9 @@ export async function POST(request: NextRequest) {
     const results = await Promise.all(
       files.map(async (f) => {
         const ext = f.name.split('.').pop()?.toLowerCase() || 'bin';
-        const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const safeName = user.authScope === 'exam-analysis'
+          ? `${eywaExamUploadFolder(user.tenantId)}${randomUUID()}.${FILE_EXTENSIONS.get(f.type)}`
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const issued = await createSignedExamUploadUrl(safeName);
         return {
           signedUrl: issued.signedUrl,
